@@ -20,4 +20,4 @@ Déposez l'image dans Drive (privée). Paramètres du projet > Propriétés du s
 Déployer > Gérer les déploiements > Modifier > Nouvelle version (l'URL reste la même).
 
 ## Attention
-Ne mettez jamais de données du personnel dans GitHub. Ne partagez pas la feuille « RH - Base de données ».
+Ne mettez jamais de données du personnel dans GitHub. Ne partagez pas la feuille de données.

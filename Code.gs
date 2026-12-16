@@ -8,10 +8,14 @@ function rows(n){const v=sh(n).getDataRange().getDisplayValues();return v.slice(
 function write(n,o,l){const s=sh(n),v=H[n].map(k=>{const x=String(o[k]==null?'':o[k]);return /^[=+\-@]/.test(x)?"'"+x:x});
 s.getRange(l||s.getLastRow()+1,1,1,v.length).setNumberFormat('@').setValues([v])}
 function hash(p,sel){let x=sel+p;for(let i=0;i<1000;i++)x=Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x+sel));return x}
-function installer(){const ss=SpreadsheetApp.create('RH - Base de données');prop().setProperty('SHEET_ID',ss.getId());
-Object.keys(H).forEach(n=>ss.insertSheet(n).appendRow(H[n]));ss.deleteSheet(ss.getSheets()[0]);
-prop().setProperty('DOSSIER_ID',DriveApp.createFolder('RH - Contrats signés').getId());
-creerCompte(Session.getEffectiveUser().getEmail(),'rh','Responsable RH')}
+function installer(){const ID='1WpE5G6wb1yBRqYHIGdiTmo8s_h-NBsQeazXJeDwcgcg',ss=SpreadsheetApp.openById(ID);
+Object.keys(H).forEach(n=>{const f=ss.getSheetByName(n)||ss.insertSheet(n);
+if(f.getLastRow()===0)f.appendRow(H[n]);
+else if(f.getRange(1,1,1,H[n].length).getDisplayValues()[0].join()!==H[n].join())throw Error('Renommez votre onglet « '+n+' » puis relancez installer.')});
+prop().setProperty('SHEET_ID',ID);
+if(!prop().getProperty('DOSSIER_ID'))prop().setProperty('DOSSIER_ID',DriveApp.createFolder('RH - Contrats signés').getId());
+const moi=Session.getEffectiveUser().getEmail().toLowerCase();
+if(!rows('Agents').some(a=>a.email===moi))creerCompte(moi,'rh','Responsable RH')}
 // Pour la direction : modifier puis exécuter creerDirection()
 function creerDirection(){creerCompte('direction@exemple.bj','dir','Direction')}
 function creerCompte(email,role,nom,x){email=String(email).trim().toLowerCase();
