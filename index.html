@@ -1,0 +1,72 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dossiers du personnel</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script><script src="config.js"></script>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#14243d;--line:#cfd7e3;--blue:#1f5fae;--on:#fff;--yellow:#ffc21c;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1624;--card:#172235;--ink:#e8eef8;--line:#31415c;--blue:#7fb2f5;--on:#08111f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1624;--card:#172235;--ink:#e8eef8;--line:#31415c;--blue:#7fb2f5;--on:#08111f;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+#app{display:flex;align-items:flex-start}aside{width:220px;flex:none;padding:10px;background:var(--card);border-right:4px solid var(--yellow);min-height:100vh}
+.off aside{display:none}main{flex:1;min-width:0;padding:14px}
+aside button{display:block;width:100%;text-align:left;background:none;color:var(--ink)}aside button[aria-current=true]{background:var(--yellow);color:#14243d;font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:10px 0;max-width:760px}
+button{font:inherit;cursor:pointer;background:var(--blue);color:var(--on);border:0;border-radius:6px;padding:7px 12px;margin:3px}
+input,select{display:block;width:100%;padding:7px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}label{display:block;margin:6px 0}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{border:1px solid var(--line);padding:5px;text-align:left}
+img.logo{width:64px;height:64px;border-radius:12px}.scan{max-width:100%}.head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}#qr{background:#fff;padding:8px;width:136px;height:136px}
+@media(max-width:600px){#app{display:block}aside{width:100%;min-height:0}}
+@media print{aside,.np{display:none!important}body{background:#fff}}
+</style></head><body><div id="app"></div><script>
+let D,token,page='',view=null,msg='',off=innerWidth<600,mail='',oubli=false,busy=false;
+const $=i=>document.getElementById(i),v=i=>$(i).value,esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function api(o){const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({...o,token})});const j=await r.json();if(!j.ok)throw Error(j.erreur);return j.res}
+async function run(f){if(busy)return;busy=true;msg='';try{await f()}catch(e){msg=e.message==='Failed to fetch'?'Serveur injoignable. Vérifiez la connexion et config.js.':e.message;if(msg.startsWith('Session'))D=null}busy=false;render()}
+const send=o=>run(async()=>{D=await api(o);msg='Enregistré.'});
+const table=(h,l)=>l.length?`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${l.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p>Aucun élément pour le moment.</p>';
+const field=(id,t,type='text',val='')=>`<label>${t}<input id="${id}" type="${type}" value="${esc(val)}"></label>`;
+const btn=(f,t)=>`<button class="np" onclick="${f}">${t}</button>`;
+const G=['Solde brute','Ind. résidence','Ind. logement','Ind. risque','Prime de qualification','Prime de rendement'],R=['ITS','Fonds nat. de retraite, part ouvrière','ORTB'];
+const who=m=>D.agents.find(a=>a.email===m)||{nom:m};
+const pick=()=>`<label>Agent<select id="ag">${D.agents.map(a=>`<option value="${esc(a.email)}">${esc(a.nom)} (${esc(a.mat)})</option>`).join('')}</select></label>`;
+function words(n){const u='zéro un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize'.split(' '),t=['','','vingt','trente','quarante','cinquante','soixante'];
+if(n<17)return u[n];if(n<20)return'dix-'+u[n-10];let q,r;
+if(n<70){r=n%10;return t[n/10|0]+(r?r==1?' et un':'-'+u[r]:'')}
+if(n<80)return'soixante'+(n==71?' et onze':'-'+words(n-60));
+if(n<100)return'quatre-vingt'+(n==80?'s':'-'+words(n-80));
+if(n<1000){q=n/100|0;r=n%100;return(q>1?u[q]+' ':'')+'cent'+(r?' '+words(r):q>1?'s':'')}
+if(n<1e6){q=n/1000|0;r=n%1000;return(q>1?words(q).replace(/(cent|vingt)s$/,'$1')+' ':'')+'mille'+(r?' '+words(r):'')}
+q=n/1e6|0;r=n%1e6;return words(q)+' million'+(q>1?'s':'')+(r?' '+words(r):'')}
+const login=()=>{mail=v('em');const mdp=v('pw');run(async()=>{const r=await api({action:'login',email:mail,mdp});token=r.token;D=r.data;page=location.hash.startsWith('#bulletin-')?'Fiches de paie':''})};
+const forgot=()=>{mail=v('em');run(async()=>{await api({action:'oubli',email:mail});oubli=true;msg='Si ce compte existe, un code vient d’être envoyé par e-mail.'})};
+const reset=()=>{const o={action:'reset',email:mail,code:v('cd').trim(),mdp:v('np')};run(async()=>{await api(o);oubli=false;msg='Mot de passe modifié.'})};
+const demande=()=>send({action:'demande',d:{cat:page,t:$('ty')?.value,email:$('ag')?.value,du:v('du'),au:v('au'),mo:v('mo')}});
+const bulletin=()=>send({action:'bulletin',b:{email:v('ag'),mois:v('ms'),g:G.map((_,i)=>+v('g'+i)),r:R.map((_,i)=>+v('r'+i)),pat:+v('pat')}});
+const creer=()=>send({action:'agent',a:Object.fromEntries(['email','nom','mat','corps','grade','indice','service','embauche'].map(k=>[k,v('n_'+k)]))});
+const decider=(table,id,ok)=>send({action:'decider',table,id,ok});
+const open=(table,id)=>run(async()=>{view={table,id,cachet:await api({action:'cachet',table,id})}});
+const voirPage=id=>run(async()=>{view={img:await api({action:'page',id})}});
+function scan(el){const cible=v('ag'),f=el.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,1400/im.width);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);send({action:'scan',cible,b64:c.toDataURL('image/jpeg',.7).split(',')[1]})};im.src=URL.createObjectURL(f)}
+function doc(){if(view.img)return `<div class="card"><img class="scan" src="${view.img}" alt="Contrat signé"></div>`;
+const x=(view.table==='Bulletins'?D.paie:D.req).find(y=>y.id===view.id),a=who(x.email),sum=l=>l.reduce((s,n)=>s+n,0);
+const sign='<p style="text-align:right">L’autorité<br>'+(view.cachet?`<img src="${view.cachet}" alt="Cachet et signature" style="max-width:220px">`:'<br>Signature et cachet')+'</p>';
+const id=`<p>${esc(a.nom)}, ${esc(a.mat)}<br>${esc(a.corps)}, grade ${esc(a.grade)}, indice ${esc(a.indice)}<br>Service : ${esc(a.service)}</p>`;
+if(view.table==='Bulletins'){const net=sum(x.g)-sum(x.r);return `<div class="card"><div class="head"><div><b>MINISTÈRE DE LA SANTÉ</b><br>République du Bénin<h2>BULLETIN DE PAIE</h2>Salaire de : ${x.mois.split('-').reverse().join('/')}</div><div id="qr" data-t="${location.origin+location.pathname}#bulletin-${x.mois}"></div></div>${id}${table(['Élément payé','Gain','Retenue'],[...G.map((l,i)=>[l,x.g[i],'']),...R.map((l,i)=>[l,'',x.r[i]])])}<p><b>Net à payer : ${net} FCFA</b><br>${words(Math.max(0,net))} francs CFA</p><p>Part patronale (non déduite) : ${x.pat} FCFA</p>${sign}</div>`}
+return `<div class="card"><h2>${esc(x.t)}</h2>${id}<p>Du ${esc(x.du)} au ${esc(x.au)}<br>Objet : ${esc(x.mo)}</p>${sign}</div>`}
+function body(){const role=D.moi.role,acts=(t,x)=>(x.etat==='Approuvé'?btn(`open('${t}','${x.id}')`,'Ouvrir'):'')+((role==='rh'&&x.etat==='RH')||(role==='dir'&&x.etat==='Direction')?btn(`decider('${t}','${x.id}',true)`,'Valider')+btn(`decider('${t}','${x.id}',false)`,'Refuser'):'');
+if(view)return doc()+btn('window.print()','Imprimer / PDF')+btn('view=null;render()','Retour');
+if(page==='Mon dossier'){const a=D.moi;return `<div class="card"><p><b>${esc(a.nom)}</b> (${esc(a.mat)})<br>${esc(a.corps)}, grade ${esc(a.grade)}, indice ${esc(a.indice)}<br>Service : ${esc(a.service)}<br>Prise de service : ${esc(a.embauche)}</p>${btn('window.print()','Imprimer / PDF')}</div>`}
+if(page==='Agents')return `<div class="card">${[['email','E-mail'],['nom','Nom et prénoms'],['mat','Matricule'],['corps','Corps'],['grade','Grade'],['indice','Indice'],['service','Service'],['embauche','Prise de service']].map(([k,t])=>field('n_'+k,t,k==='embauche'?'date':'text')).join('')}${btn('creer()','Créer le compte')}</div><div class="card">${table(['Nom','Matricule','Service'],D.agents.map(a=>[esc(a.nom),esc(a.mat),esc(a.service)]))}</div>`;
+if(page==='Contrat')return (role==='rh'?`<div class="card">${pick()}<label>Page signée et scannée (image)<input type="file" accept="image/*" onchange="scan(this)"></label></div>`:'')+`<div class="card">${table(['Agent','Contrat signé'],D.contrats.map(c=>[esc(who(c.email).nom),btn(`voirPage('${c.id}')`,'Voir la page')]))}</div>`;
+if(page==='Fiches de paie')return (role==='rh'?`<div class="card">${pick()}${field('ms','Mois','month')}${G.map((l,i)=>field('g'+i,l,'number',0)).join('')}${R.map((l,i)=>field('r'+i,l,'number',0)).join('')}${field('pat','Part patronale','number',0)}${btn('bulletin()','Transmettre')}</div>`:'')+`<div class="card">${table(['Agent','Mois','État',''],D.paie.map(x=>[esc(who(x.email).nom),x.mois,x.etat,acts('Bulletins',x)]))}</div>`;
+if(page==='Mon compte')return `<div class="card"><p>${esc(D.moi.email)}</p>${btn('D=token=null;render()','Se déconnecter')}</div>`;
+const m=page==='Ordres de mission',types=page==='Permissions'?['Permission exceptionnelle','Autorisation d’absence']:['Congé annuel','Congé de maternité','Repos sanitaire','Attestation de travail'];
+const form=(m?role==='rh':role==='agent')?`<div class="card">${m?pick():`<label>Type<select id="ty">${types.map(t=>`<option>${t}</option>`).join('')}</select></label>`}${field('du','Du','date')}${field('au','Au','date')}${field('mo',m?'Destination et objet':'Motif')}${btn('demande()','Envoyer')}</div>`:'';
+return form+`<div class="card">${table(['Agent','Objet','Période','État',''],D.req.filter(x=>x.cat===page).map(x=>[esc(who(x.email).nom),esc(x.t)+'<br>'+esc(x.mo),esc(x.du)+' au '+esc(x.au),x.etat,acts('Demandes',x)]))}</div>`}
+function render(){const a=$('app');
+if(!D){a.className='';a.innerHTML=`<main><div class="card" style="max-width:380px;margin:auto"><img class="logo" src="icon-192.png" alt=""><h1>Dossiers du personnel</h1>${field('em','E-mail','email',mail)}${field('pw','Mot de passe','password')}${btn('login()','Se connecter')}${btn('forgot()','Mot de passe oublié')}${oubli?field('cd','Code reçu')+field('np','Nouveau mot de passe','password')+btn('reset()','Réinitialiser'):''}<p role="status">${esc(msg)}</p></div></main>`;return}
+const role=D.moi.role,menu=[...(role==='agent'?['Mon dossier']:[]),...(role==='rh'?['Agents']:[]),'Contrat','Congés et demandes','Permissions','Ordres de mission','Fiches de paie','Mon compte'];
+if(!menu.includes(page))page=menu[0];
+a.className=off?'off':'';a.innerHTML=`<aside><img class="logo" src="icon-192.png" alt=""><p><b>${esc(D.moi.nom)}</b></p>${menu.map(m=>`<button aria-current="${m===page}" onclick="page='${m}';view=null;msg='';if(innerWidth<600)off=true;render()">${m}</button>`).join('')}</aside><main>${btn('off=!off;render()','☰ Menu')}${btn("run(async()=>{D=await api({action:'data'})})",'Actualiser')}<h1>${page}</h1><p role="status">${esc(msg)}</p>${body()}</main>`;
+const q=$('qr');if(q&&window.QRCode)new QRCode(q,{text:q.dataset.t,width:120,height:120})}
+render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
