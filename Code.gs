@@ -3,21 +3,23 @@ const H={Agents:['email','role','nom','mat','corps','grade','indice','service','
 Demandes:['id','email','cat','t','du','au','mo','etat','note'],Bulletins:['id','email','mois','etat','data'],
 Contrats:['id','email','fileId','type','ref'],Journal:['date','par','action'],Carriere:['id','email','type','date','detail']};
 const prop=()=>PropertiesService.getScriptProperties(),cache=()=>CacheService.getScriptCache();
-const sh=n=>SpreadsheetApp.openById(prop().getProperty('SHEET_ID')).getSheetByName(n);
+const ID_FEUILLE='1WpE5G6wb1yBRqYHIGdiTmo8s_h-NBsQeazXJeDwcgcg';
+const sh=n=>{const ss=SpreadsheetApp.openById(prop().getProperty('SHEET_ID')||ID_FEUILLE);let f=ss.getSheetByName(n);if(!f){f=ss.insertSheet(n);f.appendRow(H[n])}return f};
 function rows(n){const v=sh(n).getDataRange().getDisplayValues();return v.slice(1).map((r,i)=>{const o={_l:i+2};H[n].forEach((k,j)=>o[k]=r[j]);return o})}
 function write(n,o,l){const s=sh(n),v=H[n].map(k=>{const x=String(o[k]==null?'':o[k]);return /^[=+\-@]/.test(x)?"'"+x:x});
 s.getRange(l||s.getLastRow()+1,1,1,v.length).setNumberFormat('@').setValues([v])}
 function hash(p,sel){let x=sel+p;for(let i=0;i<1000;i++)x=Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,x+sel));return x}
-function installer(){const ID='1WpE5G6wb1yBRqYHIGdiTmo8s_h-NBsQeazXJeDwcgcg',ss=SpreadsheetApp.openById(ID);
+function installer(){const ID=ID_FEUILLE,ss=SpreadsheetApp.openById(ID);prop().setProperty('SHEET_ID',ID);
 Object.keys(H).forEach(n=>{const f=ss.getSheetByName(n)||ss.insertSheet(n);
 if(f.getLastRow()===0)f.appendRow(H[n]);
 else{const t=f.getRange(1,1,1,H[n].length).getDisplayValues()[0];
 if(t.some((c,i)=>c!==H[n][i]&&c!==''))throw Error('Renommez votre onglet « '+n+' » puis relancez installer.');
 f.getRange(1,1,1,H[n].length).setValues([H[n]])}});
-prop().setProperty('SHEET_ID',ID);
 if(!prop().getProperty('DOSSIER_ID'))prop().setProperty('DOSSIER_ID',DriveApp.createFolder('RH - Contrats signés').getId());
 const moi=Session.getEffectiveUser().getEmail().toLowerCase();
 if(!rows('Agents').some(a=>a.email===moi))creerCompte(moi,'rh','Responsable RH')}
+// Si votre e-mail de connexion diffère de votre compte Google : modifier puis exécuter une fois
+function creerMonCompte(){creerCompte('sossouhounto_2000@hotmail.com','rh','Responsable RH')}
 // Pour la direction : modifier puis exécuter creerDirection()
 function creerDirection(){creerCompte('direction@exemple.bj','dir','Direction')}
 function creerCompte(email,role,nom,x){email=String(email).trim().toLowerCase();
